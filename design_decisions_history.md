@@ -5,7 +5,7 @@ Newest entries first. Times are Europe/Vienna.
 ## Modular TRA use case — 2026-12-22 CET
 
 Version 0.0.1, first release of this repository. Source only; no AAP job
-has run. Implementation commit: recorded in the follow-up entry below.
+has run. Implementation commit `35dd63d762f3bb20217e7c5a7d0fd811c5e70635` (public runtime); private CaC commit `e27f528aedcb9b433ebe523edfb0d2e09f183ebe`. Both verified on `main` with `git ls-remote`.
 
 ### Origin
 
@@ -91,6 +91,9 @@ generic Base jobs removes the special cases and makes every TRA the same.
 
 ### Verification
 
-YAML parse and `ansible-playbook --syntax-check` where the local collections
-allow it (details in the private CaC history). No live run, no functional
-test run.
+YAML parse of all files passed. `ansible-playbook --syntax-check` passed for
+all four playbooks and the test (ansible-core 2.14). `ansible.controller` is
+not installed locally, so the included `tasks/launch-job.yml` was not
+module-checked. An offline run with sample data checked the MCP connection,
+slot selection and `config.toml` expressions. ansible-lint is not installed.
+No live run, no functional test run.
