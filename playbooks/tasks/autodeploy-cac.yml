@@ -1,0 +1,45 @@
+---
+# Download the private AutoDeploy CaC once into a temporary directory in the
+# execution environment. It holds the CMDB (Codex login slots, AAP addresses)
+# and the AAP MCP tokens of every AAP. The caller removes tra_cac.path.
+# Inputs: cac_repository, cac_repository_ref (job template) and
+# counter_git_username, counter_git_token (credential "AutoDeploy - CaC repository").
+- name: Create a temporary directory for the AutoDeploy CaC
+  ansible.builtin.tempfile:
+    state: directory
+    suffix: .autodeploy
+  delegate_to: localhost
+  become: false
+  register: tra_cac
+
+# No module reads a private GitHub archive. The archive API redirects to a
+# temporary URL, so the Authorization header must not follow the redirect.
+# Justification: ../../README.md#native-commands-and-api-calls
+- name: Download the AutoDeploy CaC at the configured branch
+  ansible.builtin.get_url:
+    url: "https://api.github.com/repos/{{ cac_repository }}/tarball/{{ cac_repository_ref }}"
+    dest: "{{ tra_cac.path }}/repository.tar.gz"
+    url_username: "{{ counter_git_username }}"
+    url_password: "{{ counter_git_token }}"
+    force_basic_auth: true
+    unredirected_headers: [Authorization]
+    use_netrc: false
+    mode: "0600"
+    timeout: 60
+  delegate_to: localhost
+  become: false
+  no_log: "{{ autodeploy_no_log | default(false) }}"
+
+- name: Unpack the AutoDeploy CaC
+  ansible.builtin.unarchive:
+    src: "{{ tra_cac.path }}/repository.tar.gz"
+    dest: "{{ tra_cac.path }}"
+    remote_src: true
+    extra_opts: [--strip-components=1]
+  delegate_to: localhost
+  become: false
+
+- name: Read the AutoDeploy CMDB
+  ansible.builtin.include_vars:
+    file: "{{ tra_cac.path }}/{{ cmdb_state_path }}"
+    name: tra_cmdb

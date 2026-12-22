@@ -1,0 +1,19 @@
+---
+# Launch one job template on this AAP and wait for its success.
+# Launching is the purpose, so this is not idempotent; each launched job
+# is safe to repeat (see README.md#deploy-tra).
+# Inputs: tra_job_name, tra_job_extra_vars, optional tra_job_limit.
+- name: "Launch {{ tra_job_name }} and wait for success"
+  ansible.controller.job_launch:
+    aap_hostname: "{{ tra_gateway }}"
+    aap_token: "{{ tra_aap_token }}"
+    aap_validate_certs: true
+    name: "{{ tra_job_name }}"
+    organization: Default
+    extra_vars: "{{ tra_job_extra_vars }}"
+    limit: "{{ tra_job_limit | default(omit) }}"
+    wait: true
+    interval: 10
+    timeout: 7200
+  register: tra_job
+  failed_when: tra_job is failed or tra_job.status | default('') != 'successful'

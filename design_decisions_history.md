@@ -1,0 +1,96 @@
+# Design decisions history
+
+Newest entries first. Times are Europe/Vienna.
+
+## Modular TRA use case — 2026-12-22 CET
+
+Version 0.0.1, first release of this repository. Source only; no AAP job
+has run. Implementation commit: recorded in the follow-up entry below.
+
+### Origin
+
+The TRA code came from three places. The user decided on 2026-12-22 (exact
+times unavailable) to move it into one TRA use case in this repository and
+its private CaC `ai-dev-environment-secrets`:
+
+- AutoDeploy (`aap-autodeploy-configascode` 1.63.1): the `tra-dev` path
+  (`tra-dev-deploy.yml`, `tra-dev-retire.yml`, `tasks/tra-dev-*.yml`,
+  `tasks/tra-retire-*.yml`). It ran the Setup repository as a nested
+  `ansible-playbook` and was special to one VM name, `tra-dev`.
+- Setup-Agentic-Dev-Environment (0.14.3): the guest bootstrap
+  (`bootstrap-development.yml`, `tasks/tra-common.yml`, `tra-dev-gh.yml`,
+  `tra-dev-handoff.yml`, `tra-aap-peers.yml`) and the handoff skill. The user
+  said these "should not have been in Setup in the first place".
+- AIOps (`aiops-selfhealing-demo` 2.17.0): the Vertex AI settings and the
+  Codex MCP registration in `playbooks/claude-mcp.yml` (blockinfile with
+  `http_headers`).
+
+The earlier same-day design "Consolidate the TRA deployment in AutoDeploy
+Base" (Setup and AutoDeploy histories) is superseded by this use-case design.
+
+### What changed
+
+- One use case for all flavours. Deploying it to AAP creates only AAP
+  objects (stage `aap-content/`); no VM, no external prerequisites.
+- Four job templates with fixed names: "Deploy TRA", "Setup Claude agent",
+  "Setup Codex agent", "Retire TRA". Label `tra`.
+- Deploy TRA derives `v<NN>` from the Gateway, names the VM
+  `tra-<flavour>-v<NN>`, uses the hypervisor of the deploying AAP, launches the
+  Base VM jobs, assigns a Codex login slot in the AutoDeploy CMDB and launches
+  both setup jobs. It does not start CCNG.
+- One fixed account on every TRA; `CODEX_HOME` is `~/ccng-wd/codex`, Claude
+  settings are in `~/ccng-wd/claude`.
+- Setup Codex agent is the only Codex installation (pin from the CCNG
+  installer, `@openai/codex@0.167.0`). The login is written with
+  `force: false`.
+- Retire TRA retires the CCNG publication, the VM and its Git definition.
+- The TRA Git keypairs moved to the private CaC (Vault ID `cac`).
+
+### Why
+
+Two TRA paths installed the same agents differently. One use case with
+generic Base jobs removes the special cases and makes every TRA the same.
+
+### Agent choices (no explicit user decision)
+
+- Agent choice: the setup jobs read the AAP MCP tokens from the AutoDeploy
+  CaC (`credentials/<aap>-creds.yml`) for the deploying AAP and its peers,
+  instead of the inherited AAP API token. One source for all connections.
+  The setup jobs then need no AAP API credential.
+- Agent choice: the deploying AAP is found from the VM name version, not
+  from a Gateway login, so the setup jobs can run alone.
+- Agent choice: removed the large guard layer of the old bootstrap
+  (checksum lists, link checks, conflict refusals). The new tasks compare and
+  write. Reason: the complexity-creep rule.
+- Agent choice: dropped the personal administrator, laptop key and wheel
+  sudo tasks of `tra-common.yml`. "Deploy defined VMs" already creates the
+  personal accounts (`host_users`) on every guest.
+- Agent choice: dropped the RHEL-repository fallback for GitHub CLI; RHEL
+  has no `gh` package.
+- Agent choice: the handoff skill is now overwritten with the shipped copy
+  (managed file) and installed in `~/ccng-wd/claude/skills`, the skill
+  directory of the selected `CLAUDE_CONFIG_DIR`, instead of `~/.claude/skills`.
+- Agent choice: `~/ccng-wd/AGENTS.md` is seeded from the
+  Setup-Agentic-Dev-Environment checkout on the TRA, so this public
+  repository keeps no copy of the private shared instructions.
+- Agent choice: the Git identity is per logical installation
+  `tra-<flavour>`. A flavour without a key gets no Git identity, checkouts
+  or AGENTS.md seed. Today only `tra-dev` has a key.
+- Agent choice: the two new TRA repositories are added to the checkout list
+  next to the five former TRA-dev repositories.
+- Agent choice: the Codex install checks the installed version, so a pin
+  change installs again (the CCNG installer used `creates:`).
+- Agent choice: all AAP MCP connections are in one managed block of
+  `config.toml`, so a retired AAP disappears on the next run.
+
+### Rejected alternatives
+
+- Keep the TRA in AutoDeploy Base or in Setup (earlier proposals).
+- A use-case dependency mechanism: not built; the deploy order is
+  documented instead.
+
+### Verification
+
+YAML parse and `ansible-playbook --syntax-check` where the local collections
+allow it (details in the private CaC history). No live run, no functional
+test run.

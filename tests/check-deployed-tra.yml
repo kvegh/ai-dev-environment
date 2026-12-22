@@ -1,0 +1,82 @@
+---
+# Functional test of a deployed TRA. Read-only: it changes nothing on the VM.
+# It checks the account, both agent CLIs at their pins, the Codex login, the
+# AAP MCP connection of each agent (a live handshake with the deploying AAP)
+# and, when present, the GitHub identity. Any failed check fails the run
+# (non-zero exit code). Usage: README.md#functional-test.
+- name: Check a deployed TRA
+  hosts: "{{ tra_vm_name }}"
+  become: true
+  become_user: "{{ tra_user }}"
+  gather_facts: false
+  vars_files:
+    - ../playbooks/vars/tra-common.yml
+  tasks:
+    - name: Read the TRA account
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ tra_user }}"
+
+    - name: Check the Claude version
+      ansible.builtin.command:
+        argv: [/usr/local/bin/claude, --version]
+      register: tra_test_claude
+      changed_when: false
+      failed_when: tra_test_claude.stdout.split() | first | default('') != tra_claude_release.version
+
+    # Only the native client can test transport, CA trust and token together.
+    - name: Check the Claude AAP MCP connection
+      ansible.builtin.command:
+        argv: [/usr/local/bin/claude, mcp, get, aap-mcp]
+        chdir: "{{ tra_projects_dir }}"
+      environment: "{{ tra_claude_cli_environment }}"
+      register: tra_test_claude_mcp
+      changed_when: false
+      failed_when: >-
+        tra_test_claude_mcp.rc != 0 or
+        tra_test_claude_mcp.stdout_lines | select('match', '^\s*Status:\s*(?:✓|✔)?\s*Connected\s*$') | list | length != 1
+      no_log: "{{ autodeploy_no_log | default(false) }}"
+
+    - name: Check the Codex version
+      ansible.builtin.command:
+        argv: [codex, --version]
+      environment: "{{ tra_codex_cli_environment }}"
+      register: tra_test_codex
+      changed_when: false
+      failed_when: tra_test_codex.rc != 0 or tra_codex_version not in tra_test_codex.stdout
+
+    - name: Check the Codex login file
+      ansible.builtin.stat:
+        path: "{{ tra_codex_home }}/auth.json"
+        get_checksum: false
+      register: tra_test_codex_auth
+      failed_when: not tra_test_codex_auth.stat.exists or tra_test_codex_auth.stat.mode != '0600'
+
+    - name: Check the Codex AAP MCP registration
+      ansible.builtin.command:
+        argv: [codex, mcp, list]
+      environment: "{{ tra_codex_cli_environment }}"
+      register: tra_test_codex_mcp
+      changed_when: false
+      failed_when: tra_test_codex_mcp.rc != 0 or tra_test_codex_mcp.stdout is not search('(?m)^aap-mcp\s')
+      no_log: "{{ autodeploy_no_log | default(false) }}"
+
+    - name: Check GitHub CLI
+      ansible.builtin.command:
+        argv: [gh, --version]
+      changed_when: false
+
+    - name: Check for the GitHub identity
+      ansible.builtin.stat:
+        path: "{{ tra_home }}/.ssh/id_tra_git"
+        get_checksum: false
+      register: tra_test_git_key
+
+    # GitHub answers an authenticated SSH test with exit code 1 and a greeting.
+    - name: Check GitHub SSH authentication
+      ansible.builtin.command:
+        argv: [ssh, -T, git@github.com]
+      register: tra_test_github
+      changed_when: false
+      failed_when: tra_test_github.stderr is not search('successfully authenticated')
+      when: tra_test_git_key.stat.exists

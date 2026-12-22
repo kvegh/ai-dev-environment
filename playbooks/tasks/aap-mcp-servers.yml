@@ -1,0 +1,36 @@
+---
+# Build the AAP MCP connections for this TRA from the downloaded AutoDeploy
+# CaC: the AAP of the TRA's version as "aap-mcp" and every other deployed AAP
+# on the same hypervisor as "aap-mcp-v<NN>" (guests reach only their own
+# hypervisor's private network). An AAP counts as deployed when its Stage 60
+# credentials file exists. Requires tasks/autodeploy-cac.yml first.
+- name: Read the MCP tokens of the deployed AAPs
+  ansible.builtin.include_vars:
+    dir: "{{ tra_cac.path }}/credentials"
+    files_matching: '-creds\.yml$'
+    name: tra_aap_credentials
+  no_log: "{{ autodeploy_no_log | default(false) }}"
+
+- name: Build one MCP connection per deployed AAP on the TRA's hypervisor
+  ansible.builtin.set_fact:
+    tra_aap_mcp_servers: "{{ tra_aap_mcp_servers | default({}) | combine({tra_alias: tra_server}) }}"
+  loop: "{{ tra_cmdb.hypervisors[vm_hypervisor].vms | dict2items | selectattr('value.kind', 'equalto', 'aap') }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: tra_token_key in tra_aap_credentials
+  vars:
+    tra_aap_version: "{{ item.key.split('-') | last }}"
+    tra_alias: "{{ 'aap-mcp' if tra_aap_version == tra_version else 'aap-mcp-' ~ tra_aap_version }}"
+    tra_token_key: "vaulted_{{ item.key | replace('-', '_') }}_mcp_token"
+    tra_server:
+      type: http
+      url: "https://{{ item.value.ip }}:8448/mcp"
+      headers:
+        Authorization: "Bearer {{ tra_aap_credentials[tra_token_key] }}"
+  no_log: "{{ autodeploy_no_log | default(false) }}"
+
+- name: Require the AAP that deployed this TRA
+  ansible.builtin.assert:
+    that: "'aap-mcp' in tra_aap_mcp_servers | default({})"
+    fail_msg: "No deployed AAP of version {{ tra_version }} on {{ vm_hypervisor }} in the AutoDeploy CMDB."
+    quiet: true

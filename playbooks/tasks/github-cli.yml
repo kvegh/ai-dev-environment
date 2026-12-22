@@ -1,0 +1,15 @@
+---
+# GitHub CLI is not in the RHEL repositories. Use GitHub's signed RPM repository.
+- name: Configure the official GitHub CLI RPM repository
+  ansible.builtin.yum_repository:
+    name: gh-cli
+    description: packages for the GitHub CLI
+    baseurl: https://cli.github.com/packages/rpm
+    enabled: true
+    gpgcheck: true
+    gpgkey: https://cli.github.com/packages/githubcli-archive-keyring.asc
+
+- name: Install GitHub CLI
+  ansible.builtin.dnf:
+    name: gh
+    state: present

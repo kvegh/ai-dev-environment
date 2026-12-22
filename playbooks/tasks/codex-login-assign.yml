@@ -1,0 +1,65 @@
+---
+# Give the TRA VM one Codex login slot from codex_login_slots (AutoDeploy
+# private inventory). A slot is free when no VM in the CMDB carries it as
+# codex_login. A VM keeps its slot until "Retire VMs" drops its CMDB entry.
+# The GitHub contents API has no module; the blob SHA in the write makes a
+# concurrent CMDB change fail instead of being overwritten, as in the
+# AutoDeploy use-case deployer.
+# Justification: ../../README.md#native-commands-and-api-calls
+- name: Read the AutoDeploy CMDB and its blob SHA
+  ansible.builtin.uri:
+    url: "{{ tra_github_contents_url }}/{{ tra_autodeploy.cmdb_state_path }}?ref={{ cac_repository_ref }}"
+    url_username: "{{ counter_git_username }}"
+    url_password: "{{ counter_git_token }}"
+    force_basic_auth: true
+    unredirected_headers: [Authorization]
+    timeout: 30
+  register: tra_cmdb_file
+
+- name: Collect the slots that VMs already use
+  ansible.builtin.set_fact:
+    tra_cmdb: "{{ tra_cmdb_data }}"
+    tra_used_slots: >-
+      {{ tra_cmdb_data.hypervisors.values() | map(attribute='vms') | map('dict2items') | flatten
+         | map(attribute='value') | selectattr('codex_login', 'defined') | map(attribute='codex_login') | list }}
+  vars:
+    tra_cmdb_data: "{{ tra_cmdb_file.json.content | b64decode | from_yaml }}"
+
+- name: Keep the slot of the VM, else take the first free slot
+  ansible.builtin.set_fact:
+    tra_current_slot: "{{ tra_cmdb.hypervisors[tra_hypervisor].vms[tra_vm_name].codex_login | default('') }}"
+    tra_codex_login: >-
+      {{ tra_cmdb.hypervisors[tra_hypervisor].vms[tra_vm_name].codex_login
+         | default(tra_autodeploy.codex_login_slots | difference(tra_used_slots) | first | default('')) }}
+
+- name: Require one unique and available Codex login slot
+  ansible.builtin.assert:
+    that:
+      - tra_used_slots | length == tra_used_slots | unique | length
+      - tra_codex_login | length > 0
+    fail_msg: >-
+      A Codex login slot is assigned to two VMs, or no slot in codex_login_slots is free.
+      Correct cmdb_state.yml or add a filled slot to codex_login_slots.
+    quiet: true
+
+- name: Save the new slot assignment
+  ansible.builtin.uri:
+    url: "{{ tra_github_contents_url }}/{{ tra_autodeploy.cmdb_state_path }}"
+    method: PUT
+    url_username: "{{ counter_git_username }}"
+    url_password: "{{ counter_git_token }}"
+    force_basic_auth: true
+    unredirected_headers: [Authorization]
+    timeout: 30
+    body_format: json
+    body:
+      message: "Assign Codex login {{ tra_codex_login }} to {{ tra_vm_name }}"
+      branch: "{{ cac_repository_ref }}"
+      sha: "{{ tra_cmdb_file.json.sha }}"
+      content: "{{ (tra_autodeploy.cmdb_file_comment ~ (tra_desired_cmdb | to_nice_yaml(indent=2))) | b64encode }}"
+  vars:
+    tra_desired_cmdb: >-
+      {{ tra_cmdb | combine({'hypervisors': {tra_hypervisor: {'vms': {tra_vm_name: {'codex_login': tra_codex_login}}}}},
+                            recursive=true) }}
+  when: tra_current_slot != tra_codex_login
+  changed_when: true

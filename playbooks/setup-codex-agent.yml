@@ -1,0 +1,123 @@
+---
+# Job template "Setup Codex agent". Installs the pinned Codex CLI for the TRA
+# account (the only Codex installation; CCNG expects it), restores the Codex
+# login of the slot assigned to this VM in the AutoDeploy CMDB when no login
+# exists yet, and registers the AAP MCP connections in CODEX_HOME/config.toml.
+# Run "Setup Claude agent" first: it creates the account and the CA trust.
+# A repeat run with the same inputs changes nothing. Inputs: README.md#job-inputs.
+- name: Set up Codex on the selected TRA
+  hosts: "{{ tra_vm_name }}"
+  become: true
+  gather_facts: false
+  vars_files:
+    - vars/tra-common.yml
+  vars:
+    tra_codex_login: "{{ tra_cmdb.hypervisors[vm_hypervisor].vms[tra_vm_name].codex_login | default('') }}"
+    # Injected by the credential "AutoDeploy - Codex login pool".
+    tra_codex_auth_json: "{{ lookup('ansible.builtin.vars', 'codex_login_pool_' ~ tra_codex_login, default='') }}"
+  tasks:
+    - name: Require one TRA VM name of the form tra-<flavour>-v<NN>
+      ansible.builtin.assert:
+        that:
+          - tra_vm_name is match(tra_vm_name_pattern)
+          - ansible_play_hosts_all == [tra_vm_name]
+        fail_msg: Set tra_vm_name to one existing AutoDeploy inventory host named tra-<flavour>-v<NN>.
+        quiet: true
+
+    - name: Read the Codex login slot and AAP MCP connections, then remove the temporary CaC
+      block:
+        - name: Download the AutoDeploy CaC
+          ansible.builtin.import_tasks: tasks/autodeploy-cac.yml
+
+        - name: Build the AAP MCP connections
+          ansible.builtin.import_tasks: tasks/aap-mcp-servers.yml
+      always:
+        - name: Remove the temporary AutoDeploy CaC
+          ansible.builtin.file:
+            path: "{{ tra_cac.path }}"
+            state: absent
+          delegate_to: localhost
+          become: false
+          when: tra_cac.path is defined
+
+    - name: Install Node.js for the Codex CLI
+      ansible.builtin.dnf:
+        name: "@nodejs:22/common"
+        state: present
+
+    - name: Install Codex and configure it as the TRA account
+      become_user: "{{ tra_user }}"
+      environment: "{{ tra_codex_cli_environment }}"
+      block:
+        # Later npm updates by the account must use the same user prefix.
+        - name: Set the npm prefix of the TRA account if none is set
+          ansible.builtin.copy:
+            content: |
+              prefix={{ tra_home }}/.local
+            dest: "{{ tra_home }}/.npmrc"
+            mode: "0600"
+            force: false
+
+        # No certified or builtin npm module exists. The version check makes a
+        # changed pin install again while an unchanged pin installs nothing.
+        # Justification: README.md#native-commands-and-api-calls
+        - name: Read the installed Codex version
+          ansible.builtin.command:
+            argv: [codex, --version]
+          register: tra_codex_installed
+          changed_when: false
+          failed_when: false
+
+        - name: Install the pinned Codex CLI
+          ansible.builtin.command:
+            argv: [npm, install, --global, --prefix, "{{ tra_home }}/.local", --no-fund, --no-audit, "{{ tra_codex_package }}"]
+          when: tra_codex_installed.rc != 0 or tra_codex_version not in tra_codex_installed.stdout
+          changed_when: true
+
+        - name: Create CODEX_HOME
+          ansible.builtin.file:
+            path: "{{ tra_codex_home }}"
+            state: directory
+            mode: "0700"
+
+        - name: Check for an existing Codex login
+          ansible.builtin.stat:
+            path: "{{ tra_codex_home }}/auth.json"
+            get_checksum: false
+          register: tra_codex_auth
+
+        - name: Require a filled Codex login slot for this VM
+          ansible.builtin.assert:
+            that: tra_codex_auth_json | length > 0
+            fail_msg: >-
+              {{ tra_vm_name }} has no Codex login slot in the AutoDeploy CMDB, or its slot is empty.
+              Run "Deploy TRA" or fill the slot in "AutoDeploy - Codex login pool".
+            quiet: true
+          when: not tra_codex_auth.stat.exists
+          no_log: "{{ autodeploy_no_log | default(false) }}"
+
+        # Codex refreshes its tokens in place; an older copy must never
+        # replace them. Restore only when no login exists.
+        - name: Restore the Codex login from the assigned slot
+          ansible.builtin.copy:
+            content: "{{ tra_codex_auth_json }}"
+            dest: "{{ tra_codex_home }}/auth.json"
+            mode: "0600"
+            force: false
+          no_log: "{{ autodeploy_no_log | default(false) }}"
+
+        # One managed block holds all AAP MCP connections, so a retired AAP
+        # disappears on the next run. JSON strings are valid TOML strings.
+        - name: Register the AAP MCP connections for Codex
+          ansible.builtin.blockinfile:
+            path: "{{ tra_codex_home }}/config.toml"
+            create: true
+            mode: "0600"
+            marker: "# {mark} TRA AAP MCP servers"
+            block: |
+              {% for alias, server in tra_aap_mcp_servers | dictsort %}
+              [mcp_servers.{{ alias }}]
+              url = {{ server.url | to_json }}
+              http_headers = { Authorization = {{ server.headers.Authorization | to_json }} }
+              {% endfor %}
+          no_log: "{{ autodeploy_no_log | default(false) }}"

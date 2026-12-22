@@ -1,0 +1,14 @@
+---
+# Names derived from the AAP that runs "Deploy TRA" or "Retire TRA".
+# The credential "AutoDeploy - AAP API" supplies the Gateway and token.
+tra_gateway: "{{ lookup('ansible.builtin.env', 'AAP_HOSTNAME') or lookup('ansible.builtin.env', 'CONTROLLER_HOST') }}"
+tra_aap_token: "{{ lookup('ansible.builtin.env', 'AAP_TOKEN') or lookup('ansible.builtin.env', 'CONTROLLER_OAUTH_TOKEN') }}"
+# The Gateway aap<NN>.v<NN>.<zone> is the AutoDeploy inventory host aap<NN>-v<NN>.
+tra_aap_vm: "{{ (tra_gateway | urlsplit('hostname')).split('.')[:2] | join('-') }}"
+tra_version: "{{ tra_aap_vm.split('-') | last }}"
+tra_vm_name: "tra-{{ tra_flavour }}-{{ tra_version }}"
+# The TRA runs on the hypervisor of the deploying AAP. The job inventory is
+# AutoDeploy, so the AAP host also carries the private group_vars/all values.
+tra_autodeploy: "{{ hostvars[tra_aap_vm] }}"
+tra_hypervisor: "{{ tra_autodeploy.vm_hypervisor }}"
+tra_github_contents_url: "https://api.github.com/repos/{{ cac_repository }}/contents"

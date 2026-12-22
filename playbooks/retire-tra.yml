@@ -1,0 +1,84 @@
+---
+# Job template "Retire TRA". Removal path of "Deploy TRA": retires the CCNG
+# publication ccng-<flavour>.v<NN> (HTTPS reverse proxy, then DNS A record)
+# through the Base jobs, removes the VM with "Retire VMs" (this drops its CMDB
+# entry and frees its Codex login slot) and deletes the VM definition from
+# the AutoDeploy Git inventory. Each step is skipped or a no-op when already
+# done, so a repeat run is safe. Inputs: README.md#job-inputs.
+- name: Retire one TRA
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  no_log: "{{ autodeploy_no_log | default(false) }}"
+  vars_files:
+    - vars/tra-controller.yml
+  vars:
+    tra_dns_record_name: "ccng-{{ tra_flavour }}.{{ tra_version }}"
+    tra_definition_url: "{{ tra_github_contents_url }}/inventory/vms/{{ tra_vm_name }}.yml"
+  tasks:
+    - name: Require a flavour name and the AAP API credential
+      ansible.builtin.assert:
+        that:
+          - tra_flavour is match('^[a-z]+$')
+          - tra_aap_vm is match('^aap[0-9]+-v[0-9]{2}$')
+          - tra_aap_token | length > 0
+        fail_msg: Select a flavour and attach the credential "AutoDeploy - AAP API".
+        quiet: true
+
+    - name: Retire the CCNG HTTPS reverse proxy
+      ansible.builtin.include_tasks: tasks/launch-job.yml
+      vars:
+        tra_job_name: Retire HTTPS reverse proxy
+        tra_job_limit: "{{ tra_hypervisor }}"
+        tra_job_extra_vars:
+          dns_record_name: "{{ tra_dns_record_name }}"
+          proxy_guest: "{{ tra_vm_name }}"
+
+    - name: Retire the CCNG DNS A record
+      ansible.builtin.include_tasks: tasks/launch-job.yml
+      vars:
+        tra_job_name: Retire DNS A record
+        tra_job_limit: "{{ tra_hypervisor }}"
+        tra_job_extra_vars:
+          dns_record_name: "{{ tra_dns_record_name }}"
+
+    # The job inventory synchronizes from Git at launch, so it shows whether
+    # the VM is still defined.
+    - name: Remove the TRA VM
+      ansible.builtin.include_tasks: tasks/launch-job.yml
+      when: tra_vm_name in hostvars
+      vars:
+        tra_job_name: Retire VMs
+        tra_job_extra_vars:
+          vm_names: "{{ tra_vm_name }}"
+
+    # The GitHub contents API has no module; the delete needs the blob SHA.
+    # Justification: ../README.md#native-commands-and-api-calls
+    - name: Read the VM definition in the AutoDeploy Git inventory
+      ansible.builtin.uri:
+        url: "{{ tra_definition_url }}?ref={{ cac_repository_ref }}"
+        url_username: "{{ counter_git_username }}"
+        url_password: "{{ counter_git_token }}"
+        force_basic_auth: true
+        unredirected_headers: [Authorization]
+        timeout: 30
+        status_code: [200, 404]
+      register: tra_definition
+
+    - name: Delete the VM definition
+      ansible.builtin.uri:
+        url: "{{ tra_definition_url }}"
+        method: DELETE
+        url_username: "{{ counter_git_username }}"
+        url_password: "{{ counter_git_token }}"
+        force_basic_auth: true
+        unredirected_headers: [Authorization]
+        timeout: 30
+        body_format: json
+        body:
+          message: "Remove the retired definition for {{ tra_vm_name }}"
+          branch: "{{ cac_repository_ref }}"
+          sha: "{{ tra_definition.json.sha }}"
+      when: tra_definition.status == 200
+      changed_when: true

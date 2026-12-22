@@ -1,0 +1,2 @@
+{# Merge only the provider environment into the existing settings. #}
+{{ tra_settings | combine({'env': tra_settings.env | default({}) | combine(tra_claude_env)}) | to_nice_json }}
