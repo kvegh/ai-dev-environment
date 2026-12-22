@@ -1,6 +1,6 @@
 # ai-dev-environment
 
-Version: 0.1.0
+Version: 0.1.1
 
 Runtime playbooks of the **TRA** use case. A TRA is a RHEL 9 VM with the
 coding agents Claude Code and Codex, prepared for Command Center NG (CCNG).
@@ -46,6 +46,13 @@ Deploy TRA does not install CCNG. The CCNG use case does that
 
 Job launches are not idempotent by purpose. Every launched job is safe to
 repeat: an existing VM is reused and the setup jobs change nothing on a repeat.
+
+An existing VM is taken as it is: Deploy TRA does not compare its size with
+the flavour (a cold resize, for example for assistant-team, may have grown
+it). The setup jobs converge only their own MCP entries (Codex: one marked
+`blockinfile` block; Claude: `claude mcp add-json --scope user` per entry)
+and leave other entries alone; they do not compare file hashes (user
+decisions 2026-12-22).
 
 ### Setup Claude agent
 

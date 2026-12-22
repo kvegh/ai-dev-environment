@@ -2,6 +2,25 @@
 
 Newest entries first. Times are Europe/Vienna.
 
+## Existing VMs as they are; MCP entries converge per entry — 2026-12-22 CET
+
+User decisions (2026-12-22, assistant-team chat), recorded here because they
+govern this repository:
+- An existing TRA VM is taken as it is. Deploy TRA must not compare the VM's
+  size with the flavour or a saved profile. Reason: assistant-team grows a TRA
+  VM with the AutoDeploy job "Resize VM (cold)" (AutoDeploy 1.66.0); a size
+  check would then refuse the same VM.
+- The setup jobs must not compare hashes of the MCP client files. They check
+  whether their own entries are present and correct, converge them and leave
+  other entries alone, so that another deployment (assistant-team) can add
+  its own MCP entry to the same files.
+
+Finding (source review of 0.1.0, `42ded79`): both already hold. Deploy TRA
+runs "Define new VM" only for a missing VM and has no size check; Setup Codex
+agent writes one marked `blockinfile` block, Setup Claude agent adds and
+removes only its `aap-mcp*` entries with `claude mcp`. Documentation only;
+no code change. Version 0.1.1.
+
 ## One Git identity for all TRA flavours — 2026-12-22 CET
 
 User decision (2026-12-22, relayed by the coordinator): "we move all TRAs
