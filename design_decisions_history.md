@@ -16,6 +16,7 @@ New variable `tra_node_ca_bundle` in `playbooks/vars/tra-common.yml`; used in
 the Claude settings `env` and the Claude CLI environment. Tradeoff: Claude
 trusts all system anchors, the same set Codex already trusts. Verification:
 `--syntax-check`; no live run. Version 0.2.0.
+Implementation commit `52b4c8e`.
 
 ## Existing VMs as they are; MCP entries converge per entry — 2026-12-22 CET
 
