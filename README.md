@@ -1,6 +1,6 @@
 # ai-dev-environment
 
-Version: 0.1.1
+Version: 0.2.0
 
 Runtime playbooks of the **TRA** use case. A TRA is a RHEL 9 VM with the
 coding agents Claude Code and Codex, prepared for Command Center NG (CCNG).
@@ -62,6 +62,9 @@ Runs on the TRA VM (AutoDeploy inventory). Every step compares, then writes.
   lingering.
 - Installs the AutoDeploy CA (`autodeploy_ca_cert` from the AutoDeploy
   inventory) as a system trust anchor.
+- Claude uses the whole system CA bundle (`NODE_EXTRA_CA_CERTS=/etc/pki/tls/certs/ca-bundle.crt`),
+  so every system trust anchor on the TRA reaches Claude as well as Codex,
+  for example the assistant-team MCP certificate.
 - Installs the pinned Claude binary (`playbooks/vars/tra-common.yml`) in
   `/usr/local/bin/claude`.
 - Writes the Vertex AI credentials and merges only the provider `env` into

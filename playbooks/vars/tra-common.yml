@@ -7,9 +7,13 @@ tra_projects_dir: "{{ tra_workspace }}/projects"
 tra_claude_config_dir: "{{ tra_workspace }}/claude"
 tra_codex_home: "{{ tra_workspace }}/codex"
 
-# AutoDeploy CA for the AAP MCP endpoints (port 8448). Claude reads it
-# through NODE_EXTRA_CA_CERTS; Codex uses the system trust store.
+# AutoDeploy CA for the AAP MCP endpoints (port 8448), a system trust anchor.
 tra_ca_file: /etc/pki/ca-trust/source/anchors/autodeploy-ca.crt
+# Claude reads extra CAs only from NODE_EXTRA_CA_CERTS; Codex uses the system
+# trust store. Claude gets the whole system bundle, so every anchor added on
+# the TRA (AutoDeploy CA, assistant-team MCP certificate) reaches both
+# (user decision 2026-12-22). update-ca-trust extract rebuilds the bundle.
+tra_node_ca_bundle: /etc/pki/tls/certs/ca-bundle.crt
 
 # TRA names are tra-<flavour>-v<NN>; the version is the deploying AAP's.
 tra_vm_name_pattern: '^tra-([a-z]+)-(v[0-9]{2})$'
@@ -30,7 +34,7 @@ tra_codex_version: "{{ tra_codex_package.split('@') | last }}"
 tra_claude_cli_environment:
   HOME: "{{ tra_home }}"
   CLAUDE_CONFIG_DIR: "{{ tra_claude_config_dir }}"
-  NODE_EXTRA_CA_CERTS: "{{ tra_ca_file }}"
+  NODE_EXTRA_CA_CERTS: "{{ tra_node_ca_bundle }}"
 
 # Environment for native Codex CLI calls as the TRA account.
 tra_codex_cli_environment:

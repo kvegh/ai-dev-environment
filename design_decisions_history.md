@@ -2,6 +2,21 @@
 
 Newest entries first. Times are Europe/Vienna.
 
+## Claude trusts the system CA bundle — 2026-12-22 CET
+
+User decision (2026-12-22, assistant-team chat; approved and assigned to the
+assistant-team session): `NODE_EXTRA_CA_CERTS` of Claude points to the system
+bundle `/etc/pki/tls/certs/ca-bundle.crt` instead of the single AutoDeploy CA
+file. Reason: Claude reads extra CAs only from that variable, Codex uses the
+system trust store; assistant-team adds its self-signed MCP certificate as a
+system trust anchor, which Claude would otherwise refuse. The bundle contains
+every anchor after `update-ca-trust extract`, including the AutoDeploy CA;
+the existing handler flush before the first MCP handshake keeps it current.
+New variable `tra_node_ca_bundle` in `playbooks/vars/tra-common.yml`; used in
+the Claude settings `env` and the Claude CLI environment. Tradeoff: Claude
+trusts all system anchors, the same set Codex already trusts. Verification:
+`--syntax-check`; no live run. Version 0.2.0.
+
 ## Existing VMs as they are; MCP entries converge per entry — 2026-12-22 CET
 
 User decisions (2026-12-22, assistant-team chat), recorded here because they

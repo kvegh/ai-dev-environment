@@ -17,7 +17,7 @@
       ANTHROPIC_VERTEX_PROJECT_ID: "{{ claude_vertex_project_id }}"
       CLOUD_ML_REGION: "{{ claude_vertex_region }}"
       DISABLE_AUTOUPDATER: "1"
-      NODE_EXTRA_CA_CERTS: "{{ tra_ca_file }}"
+      NODE_EXTRA_CA_CERTS: "{{ tra_node_ca_bundle }}"
     tra_git_key_file: "{{ tra_home }}/.ssh/id_tra_git"
     tra_handoff_skill_dirs:
       - "{{ tra_home }}/.agents/skills/handoff"
