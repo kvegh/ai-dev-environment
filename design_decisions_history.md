@@ -9,6 +9,7 @@ into one place". There is one logical TRA installation; `dev` and `aiops`
 are its flavours. The keypair rule of 2026-12-10 (one persistent pair per
 logical installation) is unchanged and gives one keypair for the TRA.
 Version 0.1.0.
+Implementation commit `7cb0765c8309590ef2cf2230b6d0486577d64748`; private CaC `c58eb646cdea07dbd4f65e39476a6ab90a8afce1`; Setup `d243c916874793077778cd31d393492e08650055`.
 
 - Setup Claude agent installs the one key from the credential
   "TRA Git identity" (`tra_git_private_key`) on every TRA. The per-flavour
