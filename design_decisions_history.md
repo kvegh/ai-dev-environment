@@ -75,7 +75,9 @@ generic Base jobs removes the special cases and makes every TRA the same.
   repository keeps no copy of the private shared instructions.
 - Agent choice: the Git identity is per logical installation
   `tra-<flavour>`. A flavour without a key gets no Git identity, checkouts
-  or AGENTS.md seed. Today only `tra-dev` has a key.
+  or AGENTS.md seed. Superseded the same day for `aiops`: user decision to
+  give every TRA Git access; a `tra-aiops` keypair now exists in the private
+  CaC (its public key needs registration on GitHub).
 - Agent choice: the two new TRA repositories are added to the checkout list
   next to the five former TRA-dev repositories.
 - Agent choice: the Codex install checks the installed version, so a pin
