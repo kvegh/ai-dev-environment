@@ -2,7 +2,7 @@
 # Functional test of a deployed TRA. Read-only: it changes nothing on the VM.
 # It checks the account, both agent CLIs at their pins, the Codex login, the
 # AAP MCP connection of each agent (a live handshake with the deploying AAP)
-# and, when present, the GitHub identity. Any failed check fails the run
+# and GitHub SSH authentication with the shared Git identity. Any failed check fails the run
 # (non-zero exit code). Usage: README.md#functional-test.
 - name: Check a deployed TRA
   hosts: "{{ tra_vm_name }}"
@@ -66,12 +66,6 @@
         argv: [gh, --version]
       changed_when: false
 
-    - name: Check for the GitHub identity
-      ansible.builtin.stat:
-        path: "{{ tra_home }}/.ssh/id_tra_git"
-        get_checksum: false
-      register: tra_test_git_key
-
     # GitHub answers an authenticated SSH test with exit code 1 and a greeting.
     - name: Check GitHub SSH authentication
       ansible.builtin.command:
@@ -79,4 +73,3 @@
       register: tra_test_github
       changed_when: false
       failed_when: tra_test_github.stderr is not search('successfully authenticated')
-      when: tra_test_git_key.stat.exists

@@ -2,6 +2,23 @@
 
 Newest entries first. Times are Europe/Vienna.
 
+## One Git identity for all TRA flavours — 2026-12-22 CET
+
+User decision (2026-12-22, relayed by the coordinator): "we move all TRAs
+into one place". There is one logical TRA installation; `dev` and `aiops`
+are its flavours. The keypair rule of 2026-12-10 (one persistent pair per
+logical installation) is unchanged and gives one keypair for the TRA.
+Version 0.1.0.
+
+- Setup Claude agent installs the one key from the credential
+  "TRA Git identity" (`tra_git_private_key`) on every TRA. The per-flavour
+  key lookup and the skip for flavours without a key are removed (dead code).
+- The functional test always checks GitHub SSH authentication.
+- Supersedes the agent choice "Git identity per logical installation
+  `tra-<flavour>`" in the entry below.
+
+Verification: YAML parse and `--syntax-check`. No live run.
+
 ## Modular TRA use case — 2026-12-22 CET
 
 Version 0.0.1, first release of this repository. Source only; no AAP job

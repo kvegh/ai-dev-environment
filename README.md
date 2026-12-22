@@ -1,6 +1,6 @@
 # ai-dev-environment
 
-Version: 0.0.1
+Version: 0.1.0
 
 Runtime playbooks of the **TRA** use case. A TRA is a RHEL 9 VM with the
 coding agents Claude Code and Codex, prepared for Command Center NG (CCNG).
@@ -65,8 +65,8 @@ Runs on the TRA VM (AutoDeploy inventory). Every step compares, then writes.
 - Installs GitHub CLI from GitHub's signed RPM repository and the handoff
   skill (`skills/handoff`) for Codex (`~/.agents/skills`) and Claude
   (`~/ccng-wd/claude/skills`).
-- When the flavour has a Git identity (`tra-<flavour>` in the credential
-  "TRA Git identities"): installs the key and the GitHub host key, checks out
+- Installs the shared Git identity (credential "TRA Git identity", one key
+  for every TRA) and the GitHub host key, checks out
   missing repositories into `~/ccng-wd/projects` (existing checkouts stay
   unchanged) and seeds `~/ccng-wd/AGENTS.md` once from the
   Setup-Agentic-Dev-Environment checkout.
@@ -108,7 +108,7 @@ credential listed in the private CaC.
 | AAP MCP tokens | `credentials/<aap>-creds.yml` in the AutoDeploy CaC, decrypted with "aap_autodeploy_configascode-secrets CaC vault cred" |
 | `claude_vertex_*` | Credential "AutoDeploy - Claude Vertex AI" |
 | `codex_login_pool_<slot>` | Credential "AutoDeploy - Codex login pool" |
-| `tra_git_private_key_<flavour>` | Credential "TRA Git identities" (private CaC) |
+| `tra_git_private_key` | Credential "TRA Git identity" (private CaC) |
 | `autodeploy_ca_cert`, `vm_hypervisor`, `net_internal`, `cmdb_state_path`, `cmdb_file_comment`, `codex_login_slots` | AutoDeploy inventory |
 | `autodeploy_no_log` | Optional; set `true` before production to hide secret-bearing output |
 
@@ -116,8 +116,8 @@ credential listed in the private CaC.
 
 A flavour is one entry in `tra_flavours` in the private CaC. It sets the
 VM size and the address in an AutoDeploy address range. The software is the
-same for every flavour. A flavour gets a Git identity when its key
-`tra-<flavour>` exists in the private `env_variables.yml`.
+same for every flavour. All flavours belong to one logical TRA installation
+and share its one persistent Git keypair.
 
 ## Required deploy order
 
@@ -153,7 +153,7 @@ The functional test uses the native CLIs read-only.
 `tests/check-deployed-tra.yml` checks a deployed TRA without changes: the
 account, the Claude and Codex versions, the Codex login file, a live AAP MCP
 handshake from Claude, the Codex MCP registration, GitHub CLI and, when a
-Git identity exists, GitHub SSH authentication. A failed check gives a
+GitHub SSH authentication with the shared Git identity. A failed check gives a
 non-zero exit code.
 
 Run it after Deploy TRA, with an inventory that reaches the TRA (for

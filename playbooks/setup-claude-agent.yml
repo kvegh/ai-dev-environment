@@ -2,7 +2,7 @@
 # Job template "Setup Claude agent". Prepares the TRA account and Claude Code
 # on one TRA VM: account, AutoDeploy CA trust, pinned Claude binary, Vertex AI
 # settings, AAP MCP connections at Claude user scope, GitHub CLI, the handoff
-# skill and, when the TRA has a Git identity, the repository checkouts and the
+# skill, the shared Git identity, the repository checkouts and the
 # shared AGENTS.md. A repeat run with the same inputs changes nothing.
 # Inputs: README.md#job-inputs.
 - name: Set up Claude Code on the selected TRA
@@ -18,10 +18,6 @@
       CLOUD_ML_REGION: "{{ claude_vertex_region }}"
       DISABLE_AUTOUPDATER: "1"
       NODE_EXTRA_CA_CERTS: "{{ tra_ca_file }}"
-    # One Git identity per logical installation (tra-<flavour>), injected by
-    # the credential "TRA Git identities". A flavour without a key gets no
-    # Git identity, checkouts or AGENTS.md seed.
-    tra_git_private_key: "{{ lookup('ansible.builtin.vars', 'tra_git_private_key_' ~ tra_flavour, default='') }}"
     tra_git_key_file: "{{ tra_home }}/.ssh/id_tra_git"
     tra_handoff_skill_dirs:
       - "{{ tra_home }}/.agents/skills/handoff"
@@ -201,7 +197,6 @@
           loop: "{{ tra_handoff_skill_dirs | product(['LICENSE', 'SKILL.md', 'agents/openai.yaml']) | list }}"
 
     - name: Set up the Git identity, checkouts and shared instructions
-      when: tra_git_private_key | length > 0
       become_user: "{{ tra_user }}"
       block:
         - name: Create the SSH directory
@@ -216,6 +211,7 @@
             dest: "{{ item.dest }}"
             mode: "0600"
           loop:
+            # tra_git_private_key: credential "TRA Git identity", one key for every TRA.
             - {dest: "{{ tra_git_key_file }}", content: "{{ tra_git_private_key | trim }}\n"}
             - {dest: "{{ tra_home }}/.ssh/known_hosts_github", content: "{{ lookup('ansible.builtin.file', 'files/github_known_hosts') }}\n"}
           loop_control:
