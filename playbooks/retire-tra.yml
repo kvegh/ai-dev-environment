@@ -1,5 +1,5 @@
 ---
-# Job template "Retire TRA". Removal path of "Deploy TRA": retires the CCNG
+# Job template "Retire TRA". Removal path of the workflow "Deploy TRA": retires the CCNG
 # publication ccng-<flavour>.v<NN> (HTTPS reverse proxy, then DNS A record)
 # through the Base jobs, removes the VM with "Retire VMs" (this drops its CMDB
 # entry and frees its Codex login slot) and deletes the VM definition from

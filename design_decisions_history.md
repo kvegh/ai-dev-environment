@@ -2,6 +2,45 @@
 
 Newest entries first. Times are Europe/Vienna.
 
+## Deploy TRA becomes a workflow with parallel setup jobs — 2026-12-23 02:50 CET
+
+User decision (2026-12-23, relayed by the coordinator): "Deploy TRA" becomes
+an AAP workflow. "Setup Claude agent" and "Setup Codex agent" run as
+parallel nodes. The workflow keeps the name "Deploy TRA", the survey
+`tra_flavour` (`dev`|`aiops`) and the label `tra`. Version 0.3.0.
+
+- New job template "Deploy TRA VM" (`playbooks/deploy-tra-vm.yml`, renamed
+  from `deploy-tra.yml`) runs the preparation part: VM through the Base
+  jobs and the Codex login assignment. It no longer launches the setup jobs.
+  It publishes `tra_vm_name` and `codex_login_slot` with
+  `ansible.builtin.set_stats` (`per_host: false`).
+- Artifact passing: AAP adds parent-node artifacts and the workflow extra
+  vars to the extra vars of child job templates without checking their
+  `ask_variables_on_launch`. Survey defaults have lower precedence than
+  these runtime values. So no template needs "prompt on launch" for
+  variables. Evidence: upstream AWX source (`WorkflowJobNode.get_job_kwargs`,
+  `SurveyJobTemplateMixin._update_unified_job_kwargs`). The installed
+  AAP 2.7 code and the online docs were not readable from this session;
+  the live test must confirm it.
+- Both setup jobs now include the shared account tasks
+  (`playbooks/tasks/tra-account.yml`: acl, account, lingering), because they
+  run at the same time and each must also work alone. Setup Codex agent no
+  longer needs Setup Claude agent first.
+- Parallel runs need two guards whose cause (the parallel nodes) is the
+  user decision: dnf tasks wait for the package lock (`lock_timeout`,
+  `tra_dnf_lock_timeout: 900`), and the account creation retries three
+  times if the other job creates the account at the same moment.
+- Agent choice: the name "Deploy TRA VM" for the preparation job template.
+- Agent choice: Setup Codex agent keeps reading the Codex slot from the
+  AutoDeploy CMDB (single source of truth, works alone);
+  `codex_login_slot` is published for visibility in the workflow run only.
+- Agent choice: shared account tasks in both setup jobs plus the two
+  guards, instead of moving the account into the preparation job (that
+  job's inventory does not yet contain a new VM).
+
+Verification: YAML parse and `ansible-playbook --syntax-check` of all
+playbooks. ansible-lint is not installed. No live run.
+
 ## Claude trusts the system CA bundle — 2026-12-22 CET
 
 User decision (2026-12-22, assistant-team chat; approved and assigned to the

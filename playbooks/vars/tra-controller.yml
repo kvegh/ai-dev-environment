@@ -1,5 +1,5 @@
 ---
-# Names derived from the AAP that runs "Deploy TRA" or "Retire TRA".
+# Names derived from the AAP that runs "Deploy TRA VM" or "Retire TRA".
 # The credential "AutoDeploy - AAP API" supplies the Gateway and token.
 tra_gateway: "{{ lookup('ansible.builtin.env', 'AAP_HOSTNAME') or lookup('ansible.builtin.env', 'CONTROLLER_HOST') }}"
 tra_aap_token: "{{ lookup('ansible.builtin.env', 'AAP_TOKEN') or lookup('ansible.builtin.env', 'CONTROLLER_OAUTH_TOKEN') }}"

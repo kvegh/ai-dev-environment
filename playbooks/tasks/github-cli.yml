@@ -13,3 +13,4 @@
   ansible.builtin.dnf:
     name: gh
     state: present
+    lock_timeout: "{{ tra_dnf_lock_timeout }}"

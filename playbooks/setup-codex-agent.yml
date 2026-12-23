@@ -3,7 +3,9 @@
 # account (the only Codex installation; CCNG expects it), restores the Codex
 # login of the slot assigned to this VM in the AutoDeploy CMDB when no login
 # exists yet, and registers the AAP MCP connections in CODEX_HOME/config.toml.
-# Run "Setup Claude agent" first: it creates the account and the CA trust.
+# Runs alone or in parallel with "Setup Claude agent" (workflow "Deploy TRA");
+# both prepare the TRA account. The CA trust for the MCP endpoints comes from
+# Setup Claude agent and is needed only when Codex connects, not here.
 # A repeat run with the same inputs changes nothing. Inputs: README.md#job-inputs.
 - name: Set up Codex on the selected TRA
   hosts: "{{ tra_vm_name }}"
@@ -40,10 +42,14 @@
           become: false
           when: tra_cac.path is defined
 
+    - name: Prepare the TRA account
+      ansible.builtin.import_tasks: tasks/tra-account.yml
+
     - name: Install Node.js for the Codex CLI
       ansible.builtin.dnf:
         name: "@nodejs:22/common"
         state: present
+        lock_timeout: "{{ tra_dnf_lock_timeout }}"
 
     - name: Install Codex and configure it as the TRA account
       become_user: "{{ tra_user }}"
@@ -91,7 +97,7 @@
             that: tra_codex_auth_json | length > 0
             fail_msg: >-
               {{ tra_vm_name }} has no Codex login slot in the AutoDeploy CMDB, or its slot is empty.
-              Run "Deploy TRA" or fill the slot in "AutoDeploy - Codex login pool".
+              Run the workflow "Deploy TRA" or fill the slot in "AutoDeploy - Codex login pool".
             quiet: true
           when: not tra_codex_auth.stat.exists
           no_log: "{{ autodeploy_no_log | default(false) }}"

@@ -1,6 +1,6 @@
 # ai-dev-environment
 
-Version: 0.2.0
+Version: 0.3.0
 
 Runtime playbooks of the **TRA** use case. A TRA is a RHEL 9 VM with the
 coding agents Claude Code and Codex, prepared for Command Center NG (CCNG).
@@ -18,16 +18,38 @@ is live-verified.
 
 ## Jobs
 
-| Job template | Playbook | Purpose |
+| Template | Playbook | Purpose |
 | --- | --- | --- |
-| Deploy TRA | `playbooks/deploy-tra.yml` | Create or reuse `tra-<flavour>-v<NN>`, assign a Codex login, run both setup jobs |
+| Deploy TRA (workflow) | none | Survey `tra_flavour`; runs Deploy TRA VM, then both setup jobs in parallel |
+| Deploy TRA VM | `playbooks/deploy-tra-vm.yml` | Create or reuse `tra-<flavour>-v<NN>`, assign a Codex login, publish `tra_vm_name` and `codex_login_slot` |
 | Setup Claude agent | `playbooks/setup-claude-agent.yml` | Account, CA trust, pinned Claude, Vertex AI, AAP MCP, GitHub CLI, handoff skill, Git identity and checkouts |
 | Setup Codex agent | `playbooks/setup-codex-agent.yml` | Pinned Codex CLI, Codex login from the assigned slot, AAP MCP in `config.toml` |
 | Retire TRA | `playbooks/retire-tra.yml` | Remove the CCNG publication, the VM and its Git definition |
 
-All jobs carry the AAP label `tra`.
+The workflow and all jobs carry the AAP label `tra`.
 
-### Deploy TRA
+### Deploy TRA (workflow)
+
+Workflow nodes (user decision 2026-12-23):
+
+```text
+Deploy TRA VM ──success──> Setup Claude agent
+              └─success──> Setup Codex agent      (both in parallel)
+```
+
+The workflow survey asks for `tra_flavour` (`dev` or `aiops`). AAP passes the
+workflow extra vars to every node. Deploy TRA VM publishes `tra_vm_name` and
+`codex_login_slot` with `set_stats`. AAP adds these artifacts to the extra
+vars of the following nodes. The setup jobs therefore need no "prompt on
+launch" for variables (`ask_variables_on_launch` stays off). The workflow
+fails when a node fails. Each setup job also runs alone with its own survey.
+
+Both setup jobs prepare the TRA account (`playbooks/tasks/tra-account.yml`)
+because they run at the same time on a new VM. dnf tasks wait up to
+`tra_dnf_lock_timeout` seconds for the package lock of the other job. A user
+creation that loses the race is retried.
+
+Deploy TRA VM:
 
 1. Reads the Gateway name of this AAP (`aap<NN>.v<NN>.<zone>`). It derives the
    version `v<NN>`, the VM name `tra-<flavour>-v<NN>` and the hypervisor of the
@@ -39,9 +61,10 @@ All jobs carry the AAP label `tra`.
    `codex_login`). The VM keeps an existing slot. Otherwise it gets the first
    slot of `codex_login_slots` that no VM uses. Two VMs with one slot fail the
    job. The write uses the file's blob SHA, so a concurrent change fails.
-4. Launches "Setup Claude agent", then "Setup Codex agent".
+4. Publishes `tra_vm_name` and `codex_login_slot` to the workflow. Setup
+   Codex agent reads the slot from the CMDB itself, so it also works alone.
 
-Deploy TRA does not install CCNG. The CCNG use case does that
+The workflow does not install CCNG. The CCNG use case does that
 ("Deploy and publish Command Center NG").
 
 Job launches are not idempotent by purpose. Every launched job is safe to
@@ -58,8 +81,8 @@ decisions 2026-12-22).
 
 Runs on the TRA VM (AutoDeploy inventory). Every step compares, then writes.
 
-- Installs `acl`, `git` and `podman`. Creates the TRA account and enables
-  lingering.
+- Prepares the TRA account (`acl`, account, lingering) and installs `git`
+  and `podman`.
 - Installs the AutoDeploy CA (`autodeploy_ca_cert` from the AutoDeploy
   inventory) as a system trust anchor.
 - Claude uses the whole system CA bundle (`NODE_EXTRA_CA_CERTS=/etc/pki/tls/certs/ca-bundle.crt`),
@@ -83,6 +106,7 @@ Runs on the TRA VM (AutoDeploy inventory). Every step compares, then writes.
 
 ### Setup Codex agent
 
+- Prepares the TRA account (same tasks as Setup Claude agent).
 - Installs Node.js 22 and the pinned Codex CLI (`@openai/codex@0.167.0`, the
   same pin as the CCNG installer) under `~/.local`. This is the only Codex
   installation on a TRA.
@@ -93,7 +117,7 @@ Runs on the TRA VM (AutoDeploy inventory). Every step compares, then writes.
 
 ### Retire TRA
 
-Removal path of Deploy TRA. Launches "Retire HTTPS reverse proxy" and
+Removal path of the workflow Deploy TRA. Launches "Retire HTTPS reverse proxy" and
 "Retire DNS A record" for `ccng-<flavour>.v<NN>` (limit: the hypervisor),
 then "Retire VMs" for the VM. Retire VMs drops the CMDB entry, which frees
 the Codex login slot. Last, it deletes `inventory/vms/<vm>.yml` from the
@@ -101,20 +125,21 @@ AutoDeploy Git repository. A repeat run is safe: missing parts are skipped.
 
 Retire TRA keeps shared objects: the Base jobs and credentials, other VMs,
 the AAP objects of the use case and the login slots of other VMs. To remove
-the AAP objects of the use case, delete the job templates, project, label and
+the AAP objects of the use case, delete the workflow, the job templates, project, label and
 credential listed in the private CaC.
 
 ## Job inputs
 
 | Input | Source |
 | --- | --- |
-| `tra_flavour` | Survey of Deploy TRA and Retire TRA |
+| `tra_flavour` | Survey of the workflow Deploy TRA (passed to its nodes), of Deploy TRA VM and of Retire TRA |
 | `tra_flavours` | Private CaC: per flavour `address_range`, `address`, `vcpus`, `memory_gib`, `disk_gib` |
-| `tra_vm_name` | Survey of both setup jobs (Deploy TRA passes it) |
+| `tra_vm_name` | Survey of both setup jobs; in the workflow the artifact of Deploy TRA VM |
+| `codex_login_slot` | Artifact of Deploy TRA VM (information only; Setup Codex agent reads the CMDB) |
 | `tra_user`, `tra_repositories` | Private CaC extra vars of the setup jobs |
 | `cac_repository`, `cac_repository_ref` | Private CaC, filled by the use-case deployer |
 | `counter_git_username`, `counter_git_token` | Credential "AutoDeploy - CaC repository" |
-| Gateway and token | Credential "AutoDeploy - AAP API" (Deploy and Retire TRA) |
+| Gateway and token | Credential "AutoDeploy - AAP API" (Deploy TRA VM and Retire TRA) |
 | AAP MCP tokens | `credentials/<aap>-creds.yml` in the AutoDeploy CaC, decrypted with "aap_autodeploy_configascode-secrets CaC vault cred" |
 | `claude_vertex_*` | Credential "AutoDeploy - Claude Vertex AI" |
 | `codex_login_pool_<slot>` | Credential "AutoDeploy - Codex login pool" |
@@ -166,7 +191,7 @@ handshake from Claude, the Codex MCP registration, GitHub CLI and, when a
 GitHub SSH authentication with the shared Git identity. A failed check gives a
 non-zero exit code.
 
-Run it after Deploy TRA, with an inventory that reaches the TRA (for
+Run it after the workflow Deploy TRA, with an inventory that reaches the TRA (for
 example the AutoDeploy inventory and the "AutoDeploy - Hypervisor SSH"
 credential in an AAP job, or a local inventory):
 

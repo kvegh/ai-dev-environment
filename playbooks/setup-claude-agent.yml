@@ -55,26 +55,15 @@
           become: false
           when: tra_cac.path is defined
 
-    # acl lets Ansible become the unprivileged account. Podman runs the
-    # optional stdio MCP servers that use cases add later.
+    - name: Prepare the TRA account
+      ansible.builtin.import_tasks: tasks/tra-account.yml
+
+    # Podman runs the optional stdio MCP servers that use cases add later.
     - name: Install the host prerequisites
       ansible.builtin.dnf:
-        name: [acl, git, podman]
+        name: [git, podman]
         state: present
-
-    - name: Create the TRA account
-      ansible.builtin.user:
-        name: "{{ tra_user }}"
-        home: "{{ tra_home }}"
-        create_home: true
-
-    # Keeps the user manager and /run/user/<uid> after logout for rootless
-    # MCP containers and the CCNG services. No module manages lingering.
-    # Justification: README.md#native-commands-and-api-calls
-    - name: Keep the TRA account runtime after logout
-      ansible.builtin.command:
-        argv: [loginctl, enable-linger, "{{ tra_user }}"]
-        creates: "/var/lib/systemd/linger/{{ tra_user }}"
+        lock_timeout: "{{ tra_dnf_lock_timeout }}"
 
     - name: Trust the AutoDeploy CA
       ansible.builtin.copy:

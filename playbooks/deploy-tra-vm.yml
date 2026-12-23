@@ -1,10 +1,12 @@
 ---
-# Job template "Deploy TRA". Creates or reuses the TRA VM tra-<flavour>-v<NN>
-# through the AutoDeploy Base jobs on the hypervisor of this AAP, assigns a
-# Codex login slot in the AutoDeploy CMDB and runs "Setup Claude agent" and
-# "Setup Codex agent". It does not install Command Center NG.
-# Inputs: README.md#job-inputs.
-- name: Deploy one TRA and set up its agents
+# Job template "Deploy TRA VM", first node of the workflow "Deploy TRA".
+# Creates or reuses the TRA VM tra-<flavour>-v<NN> through the AutoDeploy
+# Base jobs on the hypervisor of this AAP and assigns a Codex login slot in
+# the AutoDeploy CMDB. It publishes tra_vm_name and codex_login_slot as
+# workflow artifacts; the workflow passes them to "Setup Claude agent" and
+# "Setup Codex agent", which run in parallel after this job.
+# It does not install Command Center NG. Inputs: README.md#job-inputs.
+- name: Create or reuse one TRA VM and assign its Codex login
   hosts: localhost
   connection: local
   gather_facts: false
@@ -59,16 +61,12 @@
     - name: Assign a Codex login slot in the AutoDeploy CMDB
       ansible.builtin.import_tasks: tasks/codex-login-assign.yml
 
-    - name: Set up Claude Code
-      ansible.builtin.include_tasks: tasks/launch-job.yml
-      vars:
-        tra_job_name: Setup Claude agent
-        tra_job_extra_vars:
+    # The workflow passes these values as extra vars to both setup nodes.
+    # Setup Codex agent reads the slot from the CMDB itself, so it also works
+    # standalone; codex_login_slot shows the assignment in the workflow run.
+    - name: Publish the VM name and the Codex login slot to the workflow
+      ansible.builtin.set_stats:
+        data:
           tra_vm_name: "{{ tra_vm_name }}"
-
-    - name: Set up Codex
-      ansible.builtin.include_tasks: tasks/launch-job.yml
-      vars:
-        tra_job_name: Setup Codex agent
-        tra_job_extra_vars:
-          tra_vm_name: "{{ tra_vm_name }}"
+          codex_login_slot: "{{ tra_codex_login }}"
+        per_host: false

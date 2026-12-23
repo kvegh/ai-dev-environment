@@ -2,5 +2,5 @@
 # Collections installed by the AAP project sync through the target AAP's
 # private automation hub. Same pin as the AutoDeploy Base project.
 collections:
-  - name: ansible.controller  # certified; job_launch in deploy-tra.yml and retire-tra.yml
+  - name: ansible.controller  # certified; job_launch in deploy-tra-vm.yml and retire-tra.yml
     version: 4.8.11

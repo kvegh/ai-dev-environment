@@ -1,0 +1,32 @@
+---
+# TRA account baseline shared by "Setup Claude agent" and "Setup Codex agent".
+# The workflow "Deploy TRA" runs both jobs in parallel on a new VM, and each
+# job must also work alone, so both include these tasks.
+# Parallel runs are the cause of the two guards below and cannot be removed
+# (user decision 2026-12-23): dnf waits for the other job's package lock, and
+# a user creation that loses the race is retried and then finds the account.
+
+# acl lets Ansible become the unprivileged account.
+- name: Install the ACL tools
+  ansible.builtin.dnf:
+    name: acl
+    state: present
+    lock_timeout: "{{ tra_dnf_lock_timeout }}"
+
+- name: Create the TRA account
+  ansible.builtin.user:
+    name: "{{ tra_user }}"
+    home: "{{ tra_home }}"
+    create_home: true
+  register: tra_account
+  retries: 3
+  delay: 5
+  until: tra_account is succeeded
+
+# Keeps the user manager and /run/user/<uid> after logout for rootless
+# MCP containers and the CCNG services. No module manages lingering.
+# Justification: ../../README.md#native-commands-and-api-calls
+- name: Keep the TRA account runtime after logout
+  ansible.builtin.command:
+    argv: [loginctl, enable-linger, "{{ tra_user }}"]
+    creates: "/var/lib/systemd/linger/{{ tra_user }}"
