@@ -40,6 +40,7 @@ parallel nodes. The workflow keeps the name "Deploy TRA", the survey
 
 Verification: YAML parse and `ansible-playbook --syntax-check` of all
 playbooks. ansible-lint is not installed. No live run.
+Implementation commit `0f389f12af90e03f88fec094c87fb1c495fa59f0`; private CaC `08f04a308bc056f4837d3d4aec85c23a9c882bb0`; AIOps `98483a4f71f292c8e3538551236990e5a7c41279`.
 
 ## Claude trusts the system CA bundle — 2026-12-22 CET
 
