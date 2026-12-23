@@ -30,7 +30,7 @@ Team". Removal: "Retire TRA" removes the VM with the file.
 Verification: syntax check of the setup playbook and the functional test;
 local check that the CaC value equals the password of the CaC repositories.
 Not run on AAP at commit time.
-Implementation commit: pending (follow-up documentation commit).
+Implementation commit: `7d38e5e47cde8fe694052158268c71db65c20f45`.
 
 ## Codex slot assignment counts the assistant-team key (0.4.0) — 2026-12-23 CET
 
