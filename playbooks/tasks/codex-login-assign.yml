@@ -1,7 +1,9 @@
 ---
 # Give the TRA VM one Codex login slot from codex_login_slots (AutoDeploy
 # private inventory). A slot is free when no VM in the CMDB carries it as
-# codex_login. A VM keeps its slot until "Retire VMs" drops its CMDB entry.
+# codex_login (CCNG on a TRA) or assistant_team_codex_login (assistant team,
+# user decision 2026-12-23). A VM keeps its slot until "Retire VMs" drops its
+# CMDB entry.
 # The GitHub contents API has no module; the blob SHA in the write makes a
 # concurrent CMDB change fail instead of being overwritten, as in the
 # AutoDeploy use-case deployer.
@@ -16,14 +18,18 @@
     timeout: 30
   register: tra_cmdb_file
 
-- name: Collect the slots that VMs already use
+- name: Collect the slots that VMs already use under either key
   ansible.builtin.set_fact:
     tra_cmdb: "{{ tra_cmdb_data }}"
     tra_used_slots: >-
-      {{ tra_cmdb_data.hypervisors.values() | map(attribute='vms') | map('dict2items') | flatten
-         | map(attribute='value') | selectattr('codex_login', 'defined') | map(attribute='codex_login') | list }}
+      {{ (tra_vm_entries | selectattr('codex_login', 'defined') | map(attribute='codex_login') | list)
+         + (tra_vm_entries | selectattr('assistant_team_codex_login', 'defined')
+            | map(attribute='assistant_team_codex_login') | list) }}
   vars:
     tra_cmdb_data: "{{ tra_cmdb_file.json.content | b64decode | from_yaml }}"
+    tra_vm_entries: >-
+      {{ tra_cmdb_data.hypervisors.values() | map(attribute='vms') | map('dict2items') | flatten
+         | map(attribute='value') | list }}
 
 - name: Keep the slot of the VM, else take the first free slot
   ansible.builtin.set_fact:
@@ -38,7 +44,8 @@
       - tra_used_slots | length == tra_used_slots | unique | length
       - tra_codex_login | length > 0
     fail_msg: >-
-      A Codex login slot is assigned to two VMs, or no slot in codex_login_slots is free.
+      A Codex login slot is assigned twice (codex_login or assistant_team_codex_login),
+      or no slot in codex_login_slots is free.
       Correct cmdb_state.yml or add a filled slot to codex_login_slots.
     quiet: true
 

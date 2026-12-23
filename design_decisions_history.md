@@ -2,6 +2,21 @@
 
 Newest entries first. Times are Europe/Vienna.
 
+## Codex slot assignment counts the assistant-team key (0.4.0) — 2026-12-23 CET
+
+User decision (2026-12-23, assistant-team chat): all three slots of
+"AutoDeploy - Codex login pool" are freely assignable; the AutoDeploy CMDB
+records who uses which. CCNG on a TRA keeps `codex_login`; the assistant team
+on the same VM gets `assistant_team_codex_login`. Change:
+`playbooks/tasks/codex-login-assign.yml` treats a slot as used when any VM
+carries it under either key, and the duplicate check covers both keys
+together, so CCNG and the team never share a login (shared rotating refresh
+tokens would invalidate each other). README step 3 of "Deploy TRA VM"
+updated. MINOR version per the workspace rule (minor feature or bugfix).
+Verification: YAML parse, syntax check and a local evaluation of the
+expressions with a sample CMDB. Not run: live job.
+Implementation commit: pending (recorded in a follow-up commit).
+
 ## Deploy TRA becomes a workflow with parallel setup jobs — 2026-12-23 02:50 CET
 
 User decision (2026-12-23, relayed by the coordinator): "Deploy TRA" becomes
