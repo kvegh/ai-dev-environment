@@ -2,6 +2,36 @@
 
 Newest entries first. Times are Europe/Vienna.
 
+## CaC Vault password file for the TRA account (0.5.0) — 2026-12-23 10:55 CET
+
+User decision (2026-12-23, verbatim): "the CCNG and the assistant team linux
+users both have to have the ssh key to access github, and they have to have
+the vault password files in ~/vpfs in chmod 400". This also selects the
+Vault credential source for TRA accounts: the vault password file in
+`~/vpfs` on the TRA.
+
+Change: "Setup Claude agent" reads `vaulted_cac_vault_password` from
+`credentials/all_creds.yml` of the AutoDeploy CaC (already downloaded and
+decrypted with the attached CaC vault credential) and writes it to
+`~/vpfs/cac` (directory `0700`, file `0400`, owner the TRA account), with the
+`autodeploy_no_log` switch. The file is named after the vault ID. The Git key
+part was already in place (shared TRA Git identity). The functional test
+checks the file mode and owner. New variable `tra_vpfs_dir` in
+`playbooks/vars/tra-common.yml`.
+
+Why: one source. The AutoDeploy CaC value is the password of every project
+`-secrets` repository (vault ID `cac`); checked locally by decryption, values
+not printed. No new credential and no second copy in a repository. The
+assistant-team account gets the same files by a copy on the VM
+(assistant-team 2.15.0), so "Deploy TRA" must run before "Deploy Assistant
+Team". Removal: "Retire TRA" removes the VM with the file.
+- Design suggested by the coordinator; implemented as proposed.
+
+Verification: syntax check of the setup playbook and the functional test;
+local check that the CaC value equals the password of the CaC repositories.
+Not run on AAP at commit time.
+Implementation commit: pending (follow-up documentation commit).
+
 ## Codex slot assignment counts the assistant-team key (0.4.0) — 2026-12-23 CET
 
 User decision (2026-12-23, assistant-team chat): all three slots of

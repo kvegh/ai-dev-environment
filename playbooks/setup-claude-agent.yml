@@ -2,8 +2,8 @@
 # Job template "Setup Claude agent". Prepares the TRA account and Claude Code
 # on one TRA VM: account, AutoDeploy CA trust, pinned Claude binary, Vertex AI
 # settings, AAP MCP connections at Claude user scope, GitHub CLI, the handoff
-# skill, the shared Git identity, the repository checkouts and the
-# shared AGENTS.md. A repeat run with the same inputs changes nothing.
+# skill, the shared Git identity, the CaC Vault password file, the
+# repository checkouts and the shared AGENTS.md. A repeat run with the same inputs changes nothing.
 # Inputs: README.md#job-inputs.
 - name: Set up Claude Code on the selected TRA
   hosts: "{{ tra_vm_name }}"
@@ -46,6 +46,14 @@
 
         - name: Build the AAP MCP connections
           ansible.builtin.import_tasks: tasks/aap-mcp-servers.yml
+
+        # One source for the CaC Vault password: vaulted_cac_vault_password
+        # in the AutoDeploy CaC. Every project -secrets repository uses it.
+        - name: Read the shared CaC Vault password
+          ansible.builtin.include_vars:
+            file: "{{ tra_cac.path }}/credentials/all_creds.yml"
+            name: tra_autodeploy_shared
+          no_log: "{{ autodeploy_no_log | default(false) }}"
       always:
         - name: Remove the temporary AutoDeploy CaC
           ansible.builtin.file:
@@ -185,14 +193,24 @@
             mode: "0600"
           loop: "{{ tra_handoff_skill_dirs | product(['LICENSE', 'SKILL.md', 'agents/openai.yaml']) | list }}"
 
-    - name: Set up the Git identity, checkouts and shared instructions
+    - name: Set up the Git identity, Vault password file, checkouts and shared instructions
       become_user: "{{ tra_user }}"
       block:
-        - name: Create the SSH directory
+        - name: Create the SSH and Vault password file directories
           ansible.builtin.file:
-            path: "{{ tra_home }}/.ssh"
+            path: "{{ item }}"
             state: directory
             mode: "0700"
+          loop: ["{{ tra_home }}/.ssh", "{{ tra_vpfs_dir }}"]
+
+        # User decision 2026-12-23: Vault password files in ~/vpfs, mode 0400,
+        # one file per vault ID. All CaC repositories use the vault ID cac.
+        - name: Install the CaC Vault password file
+          ansible.builtin.copy:
+            content: "{{ tra_autodeploy_shared.vaulted_cac_vault_password | trim }}\n"
+            dest: "{{ tra_vpfs_dir }}/cac"
+            mode: "0400"
+          no_log: "{{ autodeploy_no_log | default(false) }}"
 
         - name: Install the Git identity and the GitHub host key
           ansible.builtin.copy:

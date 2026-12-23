@@ -1,6 +1,6 @@
 # ai-dev-environment
 
-Version: 0.4.0
+Version: 0.5.0
 
 Runtime playbooks of the **TRA** use case. A TRA is a RHEL 9 VM with the
 coding agents Claude Code and Codex, prepared for Command Center NG (CCNG).
@@ -22,7 +22,7 @@ is live-verified.
 | --- | --- | --- |
 | Deploy TRA (workflow) | none | Survey `tra_flavour`; runs Deploy TRA VM, then both setup jobs in parallel |
 | Deploy TRA VM | `playbooks/deploy-tra-vm.yml` | Create or reuse `tra-<flavour>-v<NN>`, assign a Codex login, publish `tra_vm_name` and `codex_login_slot` |
-| Setup Claude agent | `playbooks/setup-claude-agent.yml` | Account, CA trust, pinned Claude, Vertex AI, AAP MCP, GitHub CLI, handoff skill, Git identity and checkouts |
+| Setup Claude agent | `playbooks/setup-claude-agent.yml` | Account, CA trust, pinned Claude, Vertex AI, AAP MCP, GitHub CLI, handoff skill, Git identity, Vault password file and checkouts |
 | Setup Codex agent | `playbooks/setup-codex-agent.yml` | Pinned Codex CLI, Codex login from the assigned slot, AAP MCP in `config.toml` |
 | Retire TRA | `playbooks/retire-tra.yml` | Remove the CCNG publication, the VM and its Git definition |
 
@@ -101,7 +101,10 @@ Runs on the TRA VM (AutoDeploy inventory). Every step compares, then writes.
   skill (`skills/handoff`) for Codex (`~/.agents/skills`) and Claude
   (`~/ccng-wd/claude/skills`).
 - Installs the shared Git identity (credential "TRA Git identity", one key
-  for every TRA) and the GitHub host key, checks out
+  for every TRA) and the GitHub host key, installs the CaC Vault password
+  file `~/vpfs/cac` (mode `0400`, from `vaulted_cac_vault_password` in the
+  AutoDeploy CaC, the one source; every project `-secrets` repository uses
+  the vault ID `cac` with this password), checks out
   missing repositories into `~/ccng-wd/projects` (existing checkouts stay
   unchanged) and seeds `~/ccng-wd/AGENTS.md` once from the
   Setup-Agentic-Dev-Environment checkout.
@@ -142,6 +145,7 @@ credential listed in the private CaC.
 | `cac_repository`, `cac_repository_ref` | Private CaC, filled by the use-case deployer |
 | `counter_git_username`, `counter_git_token` | Credential "AutoDeploy - CaC repository" |
 | Gateway and token | Credential "AutoDeploy - AAP API" (Deploy TRA VM and Retire TRA) |
+| CaC Vault password | `vaulted_cac_vault_password` in `credentials/all_creds.yml` of the AutoDeploy CaC, same vault credential |
 | AAP MCP tokens | `credentials/<aap>-creds.yml` in the AutoDeploy CaC, decrypted with "aap_autodeploy_configascode-secrets CaC vault cred" |
 | `claude_vertex_*` | Credential "AutoDeploy - Claude Vertex AI" |
 | `codex_login_pool_<slot>` | Credential "AutoDeploy - Codex login pool" |
@@ -189,9 +193,9 @@ The functional test uses the native CLIs read-only.
 
 `tests/check-deployed-tra.yml` checks a deployed TRA without changes: the
 account, the Claude and Codex versions, the Codex login file, a live AAP MCP
-handshake from Claude, the Codex MCP registration, GitHub CLI and, when a
-GitHub SSH authentication with the shared Git identity. A failed check gives a
-non-zero exit code.
+handshake from Claude, the Codex MCP registration, GitHub CLI, the Vault
+password file `~/vpfs/cac` (mode `0400`) and GitHub SSH authentication with
+the shared Git identity. A failed check gives a non-zero exit code.
 
 Run it after the workflow Deploy TRA, with an inventory that reaches the TRA (for
 example the AutoDeploy inventory and the "AutoDeploy - Hypervisor SSH"

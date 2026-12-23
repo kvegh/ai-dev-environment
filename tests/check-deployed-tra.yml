@@ -1,8 +1,9 @@
 ---
 # Functional test of a deployed TRA. Read-only: it changes nothing on the VM.
 # It checks the account, both agent CLIs at their pins, the Codex login, the
-# AAP MCP connection of each agent (a live handshake with the deploying AAP)
-# and GitHub SSH authentication with the shared Git identity. Any failed check fails the run
+# AAP MCP connection of each agent (a live handshake with the deploying AAP),
+# the CaC Vault password file and GitHub SSH authentication with the shared
+# Git identity. Any failed check fails the run
 # (non-zero exit code). Usage: README.md#functional-test.
 - name: Check a deployed TRA
   hosts: "{{ tra_vm_name }}"
@@ -65,6 +66,15 @@
       ansible.builtin.command:
         argv: [gh, --version]
       changed_when: false
+
+    - name: Check the CaC Vault password file
+      ansible.builtin.stat:
+        path: "{{ tra_vpfs_dir }}/cac"
+        get_checksum: false
+      register: tra_test_vpf
+      failed_when: >-
+        not tra_test_vpf.stat.exists or tra_test_vpf.stat.mode != '0400' or
+        tra_test_vpf.stat.pw_name != tra_user or tra_test_vpf.stat.size == 0
 
     # GitHub answers an authenticated SSH test with exit code 1 and a greeting.
     - name: Check GitHub SSH authentication

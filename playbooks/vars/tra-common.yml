@@ -6,6 +6,8 @@ tra_workspace: "{{ tra_home }}/ccng-wd"
 tra_projects_dir: "{{ tra_workspace }}/projects"
 tra_claude_config_dir: "{{ tra_workspace }}/claude"
 tra_codex_home: "{{ tra_workspace }}/codex"
+# Vault password files, one per vault ID (user decision 2026-12-23).
+tra_vpfs_dir: "{{ tra_home }}/vpfs"
 
 # AutoDeploy CA for the AAP MCP endpoints (port 8448), a system trust anchor.
 tra_ca_file: /etc/pki/ca-trust/source/anchors/autodeploy-ca.crt
