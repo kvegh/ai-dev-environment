@@ -2,6 +2,14 @@
 
 Newest entries first. Times are Europe/Vienna.
 
+## CMDB key ccng_codex_login (0.6.0) — 2026-12-23 CET
+
+User decision (2026-12-23): the CMDB key `codex_login` is renamed to
+`ccng_codex_login` (CCNG's Codex pool slot on a TRA), next to
+`assistant_team_codex_login`. Setup Codex agent and the slot assignment read
+and write the new key. Pairs with AutoDeploy runtime 2.9.0 (`01025da`, VM entry
+check) and private CaC (renamed keys in `cmdb_state.yml`). Not run live.
+
 ## CaC Vault password file for the TRA account (0.5.0) — 2026-12-23 10:55 CET
 
 User decision (2026-12-23, verbatim): "the CCNG and the assistant team linux

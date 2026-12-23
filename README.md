@@ -1,6 +1,6 @@
 # ai-dev-environment
 
-Version: 0.5.0
+Version: 0.6.0
 
 Runtime playbooks of the **TRA** use case. A TRA is a RHEL 9 VM with the
 coding agents Claude Code and Codex, prepared for Command Center NG (CCNG).
@@ -58,8 +58,8 @@ Deploy TRA VM:
    in the inventory), "Deploy defined VMs" and "Configure RHEL OS". Base
    creates the personal administrator accounts on the guest.
 3. Assigns a Codex login slot in the AutoDeploy CMDB (`cmdb_state.yml`, key
-   `codex_login`). The VM keeps an existing slot. Otherwise it gets the first
-   slot of `codex_login_slots` that no VM uses under `codex_login` or
+   `ccng_codex_login`). The VM keeps an existing slot. Otherwise it gets the first
+   slot of `codex_login_slots` that no VM uses under `ccng_codex_login` or
    `assistant_team_codex_login` (the assistant team's own slot on a TRA).
    A slot used twice under either key fails the job. The write uses the
    file's blob SHA, so a concurrent change fails.

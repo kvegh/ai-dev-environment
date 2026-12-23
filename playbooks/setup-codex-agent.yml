@@ -14,7 +14,7 @@
   vars_files:
     - vars/tra-common.yml
   vars:
-    tra_codex_login: "{{ tra_cmdb.hypervisors[vm_hypervisor].vms[tra_vm_name].codex_login | default('') }}"
+    tra_codex_login: "{{ tra_cmdb.hypervisors[vm_hypervisor].vms[tra_vm_name].ccng_codex_login | default('') }}"
     # Injected by the credential "AutoDeploy - Codex login pool".
     tra_codex_auth_json: "{{ lookup('ansible.builtin.vars', 'codex_login_pool_' ~ tra_codex_login, default='') }}"
   tasks:
