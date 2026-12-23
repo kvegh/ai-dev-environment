@@ -15,7 +15,7 @@ tokens would invalidate each other). README step 3 of "Deploy TRA VM"
 updated. MINOR version per the workspace rule (minor feature or bugfix).
 Verification: YAML parse, syntax check and a local evaluation of the
 expressions with a sample CMDB. Not run: live job.
-Implementation commit: pending (recorded in a follow-up commit).
+Implementation commit: `5e5e0d140d30826044f5321a91e159639a5054ad`.
 
 ## Deploy TRA becomes a workflow with parallel setup jobs — 2026-12-23 02:50 CET
 
